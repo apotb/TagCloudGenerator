@@ -45,7 +45,8 @@ public final class TagCloudGenerator {
             String line = reader.nextLine();
             int start = 0;
             for (int i = 0; i <= line.length(); i++) {
-                if (i == line.length() || separators.indexOf(line.charAt(i)) >= 0) {
+                if (i == line.length() || Character.isWhitespace(line.charAt(i))
+                        || separators.indexOf(line.charAt(i)) >= 0) {
                     if (start < i) {
                         String word = line.substring(start, i).toLowerCase();
                         if (words.hasKey(word)) {
@@ -141,7 +142,62 @@ public final class TagCloudGenerator {
      */
     private static void generateHTML(String outputPath, String inputPath,
             SortingMachine<Map.Pair<String, Integer>> alphabeticalMachine) {
+        int min = Integer.MAX_VALUE;
+        int max = 0;
 
+        for (Map.Pair<String, Integer> pair : alphabeticalMachine) {
+            int count = pair.value();
+
+            if (count < min) {
+                min = count;
+            }
+            if (count > max) {
+                max = count;
+            }
+        }
+        SimpleWriter fileOut = new SimpleWriter1L(outputPath);
+
+        String heading = "Top " + alphabeticalMachine.size() + " words in " + inputPath
+                .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+
+        fileOut.println("<!DOCTYPE html>");
+        fileOut.println("<html>");
+        fileOut.println("<head>");
+        fileOut.println("<title>" + heading + "</title>");
+        fileOut.println("<link href=\"https://cse22x1.engineering.osu.edu/2231/"
+                + "assignments/projects/tag-cloud-generator/data/tagcloud.css\""
+                + " rel=\"stylesheet\" type=\"text/css\">");
+        fileOut.println(
+                "<link href=\"tagcloud.css\" rel=\"stylesheet\"" + " type=\"text/css\">");
+        fileOut.println("</head>");
+        fileOut.println("<body>");
+        fileOut.println("<h2>" + heading + "</h2>");
+        fileOut.println("<hr>");
+        fileOut.println("<div class=\"cdiv\">");
+        fileOut.println("<p class=\"cbox\">");
+        final int minFont = 11;
+        final int maxFont = 48;
+
+        while (alphabeticalMachine.size() > 0) {
+            Map.Pair<String, Integer> pair = alphabeticalMachine.removeFirst();
+            int count = pair.value();
+            int font = minFont;
+
+            if (max > min) {
+                font += (int) ((long) (count - min) * (maxFont - minFont) / (max - min));
+            }
+
+            String word = pair.key().replace("&", "&amp;").replace("<", "&lt;")
+                    .replace(">", "&gt;");
+            fileOut.println("<span class=\"f" + font + "\" title=\"count: " + count
+                    + "\">" + word + "</span>");
+        }
+
+        fileOut.println("</p>");
+        fileOut.println("</div>");
+        fileOut.println("</body>");
+        fileOut.println("</html>");
+        fileOut.close();
     }
 
     /**
@@ -182,6 +238,8 @@ public final class TagCloudGenerator {
                 wordMap);
         SortingMachine<Map.Pair<String, Integer>> alphabeticalMachine = createAlphabeticalSortingMachine(
                 countMachine, words);
+
+        generateHTML(outputPath, inputPath, alphabeticalMachine);
 
         in.close();
         out.close();
