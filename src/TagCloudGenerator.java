@@ -114,7 +114,7 @@ public final class TagCloudGenerator {
      * alphabetically.
      *
      * @param countList
-     *            the sorting machine ordered by decreasing word count
+     *            the list sorted by decreasing word count
      * @param numberOfWords
      *            the number of words to include
      * @return a sorted list ordered alphabetically
@@ -139,7 +139,7 @@ public final class TagCloudGenerator {
      * @param inputPath
      *            the path of the input text file
      * @param alphabeticalList
-     *            the sorting machine containing the selected words
+     *            the alphabetically-sorted list containing the selected words
      */
     private static void generateHTML(String outputPath, String inputPath,
             List<Map.Entry<String, Integer>> alphabeticalList) throws IOException {
@@ -215,7 +215,6 @@ public final class TagCloudGenerator {
      *
      * @param args
      *            the command line arguments
-     * @throws IOException
      */
     public static void main(String[] args) {
         Scanner in = new Scanner(System.in);
