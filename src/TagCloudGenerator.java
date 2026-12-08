@@ -1,13 +1,15 @@
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.FileReader;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
-import components.simplereader.SimpleReader;
-import components.simplereader.SimpleReader1L;
-import components.simplewriter.SimpleWriter;
-import components.simplewriter.SimpleWriter1L;
+import java.util.Scanner;
 
 /**
  * Tag Cloud Generator.
@@ -36,32 +38,33 @@ public final class TagCloudGenerator {
      * @ensures the returned map contains all distinct words from the input file
      *          as keys, with their respective occurrence counts as values
      */
-    private static Map<String, Integer> createWordMap(String inputPath) {
+    private static Map<String, Integer> createWordMap(String inputPath)
+            throws IOException {
         Map<String, Integer> words = new HashMap<>();
-        SimpleReader reader = new SimpleReader1L(inputPath);
         String separators = " \t\n\r,-.!?[];:/()";
 
-        while (!reader.atEOS()) {
-            String line = reader.nextLine();
-            int start = 0;
-            for (int i = 0; i <= line.length(); i++) {
-                if (i == line.length() || Character.isWhitespace(line.charAt(i))
-                        || separators.indexOf(line.charAt(i)) >= 0) {
-                    if (start < i) {
-                        String word = line.substring(start, i).toLowerCase();
-                        if (words.containsKey(word)) {
-                            int count = words.get(word);
-                            words.replace(word, count + 1);
-                        } else {
-                            words.put(word, 1);
+        try (BufferedReader reader = new BufferedReader(new FileReader(inputPath))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                int start = 0;
+                for (int i = 0; i <= line.length(); i++) {
+                    if (i == line.length() || Character.isWhitespace(line.charAt(i))
+                            || separators.indexOf(line.charAt(i)) >= 0) {
+                        if (start < i) {
+                            String word = line.substring(start, i).toLowerCase();
+                            if (words.containsKey(word)) {
+                                int count = words.get(word);
+                                words.replace(word, count + 1);
+                            } else {
+                                words.put(word, 1);
+                            }
                         }
+                        start = i + 1;
                     }
-                    start = i + 1;
                 }
             }
         }
 
-        reader.close();
         return words;
     }
 
@@ -139,7 +142,7 @@ public final class TagCloudGenerator {
      *            the sorting machine containing the selected words
      */
     private static void generateHTML(String outputPath, String inputPath,
-            List<Map.Entry<String, Integer>> alphabeticalList) {
+            List<Map.Entry<String, Integer>> alphabeticalList) throws IOException {
         int min = Integer.MAX_VALUE;
         int max = 0;
 
@@ -153,49 +156,58 @@ public final class TagCloudGenerator {
                 max = count;
             }
         }
-        SimpleWriter fileOut = new SimpleWriter1L(outputPath);
 
-        String heading = "Top " + alphabeticalList.size() + " words in " + inputPath
-                .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+        try (BufferedWriter bufferedWriter = new BufferedWriter(
+                new FileWriter(outputPath));
+                PrintWriter writer = new PrintWriter(bufferedWriter)) {
 
-        fileOut.println("<!DOCTYPE html>");
-        fileOut.println("<html>");
-        fileOut.println("<head>");
-        fileOut.println("<title>" + heading + "</title>");
-        fileOut.println("<link href=\"https://cse22x1.engineering.osu.edu/2231/"
-                + "assignments/projects/tag-cloud-generator/data/tagcloud.css\""
-                + " rel=\"stylesheet\" type=\"text/css\">");
-        fileOut.println(
-                "<link href=\"tagcloud.css\" rel=\"stylesheet\"" + " type=\"text/css\">");
-        fileOut.println("</head>");
-        fileOut.println("<body>");
-        fileOut.println("<h2>" + heading + "</h2>");
-        fileOut.println("<hr>");
-        fileOut.println("<div class=\"cdiv\">");
-        fileOut.println("<p class=\"cbox\">");
-        final int minFont = 11;
-        final int maxFont = 48;
+            String heading = "Top " + alphabeticalList.size() + " words in " + inputPath
+                    .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
 
-        while (alphabeticalList.size() > 0) {
-            Map.Entry<String, Integer> pair = alphabeticalList.removeFirst();
-            int count = pair.getValue();
-            int font = minFont;
+            writer.println("<!DOCTYPE html>");
+            writer.println("<html>");
+            writer.println("<head>");
+            writer.println("<title>" + heading + "</title>");
+            writer.println("<link href=\"https://cse22x1.engineering.osu.edu/2231/"
+                    + "assignments/projects/tag-cloud-generator/data/tagcloud.css\""
+                    + " rel=\"stylesheet\" type=\"text/css\">");
+            writer.println("<link href=\"tagcloud.css\" rel=\"stylesheet\""
+                    + " type=\"text/css\">");
+            writer.println("</head>");
+            writer.println("<body>");
+            writer.println("<h2>" + heading + "</h2>");
+            writer.println("<hr>");
+            writer.println("<div class=\"cdiv\">");
+            writer.println("<p class=\"cbox\">");
+            final int minFont = 11;
+            final int maxFont = 48;
 
-            if (max > min) {
-                font += (int) ((long) (count - min) * (maxFont - minFont) / (max - min));
+            while (alphabeticalList.size() > 0) {
+                Map.Entry<String, Integer> pair = alphabeticalList.removeFirst();
+                int count = pair.getValue();
+                int font = minFont;
+
+                if (max > min) {
+                    font += (int) ((long) (count - min) * (maxFont - minFont)
+                            / (max - min));
+                }
+
+                String word = pair.getKey().replace("&", "&amp;").replace("<", "&lt;")
+                        .replace(">", "&gt;");
+                writer.println("<span class=\"f" + font + "\" title=\"count: " + count
+                        + "\">" + word + "</span>");
             }
 
-            String word = pair.getKey().replace("&", "&amp;").replace("<", "&lt;")
-                    .replace(">", "&gt;");
-            fileOut.println("<span class=\"f" + font + "\" title=\"count: " + count
-                    + "\">" + word + "</span>");
-        }
+            writer.println("</p>");
+            writer.println("</div>");
+            writer.println("</body>");
+            writer.println("</html>");
 
-        fileOut.println("</p>");
-        fileOut.println("</div>");
-        fileOut.println("</body>");
-        fileOut.println("</html>");
-        fileOut.close();
+            writer.flush();
+            if (writer.checkError()) {
+                throw new IOException("Error writing HTML file");
+            }
+        }
     }
 
     /**
@@ -203,43 +215,46 @@ public final class TagCloudGenerator {
      *
      * @param args
      *            the command line arguments
+     * @throws IOException
      */
     public static void main(String[] args) {
-        SimpleReader in = new SimpleReader1L();
-        SimpleWriter out = new SimpleWriter1L();
+        Scanner in = new Scanner(System.in);
 
-        out.print("Input a file: ");
+        System.out.print("Input a file: ");
         String inputPath = in.nextLine();
 
-        out.print("Input the desired output file: ");
+        System.out.print("Input the desired output file: ");
         String outputPath = in.nextLine();
 
         int words = 0;
         while (words <= 0) {
-            out.print("Input number of words in tag cloud: ");
+            System.out.print("Input number of words in tag cloud: ");
             String input = in.nextLine();
 
             try {
                 words = Integer.parseInt(input);
             } catch (NumberFormatException e) {
-                out.println("Please enter a positive integer.");
+                System.out.println("Please enter a positive integer.");
                 continue;
             }
 
             if (words <= 0) {
-                out.println("Please enter a positive integer.");
+                System.out.println("Please enter a positive integer.");
             }
         }
 
-        Map<String, Integer> wordMap = createWordMap(inputPath);
-        List<Map.Entry<String, Integer>> countList = createCountList(wordMap);
-        List<Map.Entry<String, Integer>> alphabeticalList = createAlphabeticalList(
-                countList, words);
+        try {
+            Map<String, Integer> wordMap = createWordMap(inputPath);
+            List<Map.Entry<String, Integer>> countList = createCountList(wordMap);
+            List<Map.Entry<String, Integer>> alphabeticalList = createAlphabeticalList(
+                    countList, words);
 
-        generateHTML(outputPath, inputPath, alphabeticalList);
+            generateHTML(outputPath, inputPath, alphabeticalList);
+        } catch (IOException e) {
+            System.err.println("File error: " + e.getMessage());
+        }
 
         in.close();
-        out.close();
     }
 
 }
