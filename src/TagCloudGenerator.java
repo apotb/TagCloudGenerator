@@ -1,13 +1,13 @@
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
-import components.map.Map;
-import components.map.Map1L;
 import components.simplereader.SimpleReader;
 import components.simplereader.SimpleReader1L;
 import components.simplewriter.SimpleWriter;
 import components.simplewriter.SimpleWriter1L;
-import components.sortingmachine.SortingMachine;
-import components.sortingmachine.SortingMachine1L;
 
 /**
  * Tag Cloud Generator.
@@ -37,7 +37,7 @@ public final class TagCloudGenerator {
      *          as keys, with their respective occurrence counts as values
      */
     private static Map<String, Integer> createWordMap(String inputPath) {
-        Map<String, Integer> words = new Map1L<>();
+        Map<String, Integer> words = new HashMap<>();
         SimpleReader reader = new SimpleReader1L(inputPath);
         String separators = " \t\n\r,-.!?[];:/()";
 
@@ -49,11 +49,11 @@ public final class TagCloudGenerator {
                         || separators.indexOf(line.charAt(i)) >= 0) {
                     if (start < i) {
                         String word = line.substring(start, i).toLowerCase();
-                        if (words.hasKey(word)) {
-                            int count = words.value(word);
-                            words.replaceValue(word, count + 1);
+                        if (words.containsKey(word)) {
+                            int count = words.get(word);
+                            words.replace(word, count + 1);
                         } else {
-                            words.add(word, 1);
+                            words.put(word, 1);
                         }
                     }
                     start = i + 1;
@@ -69,10 +69,10 @@ public final class TagCloudGenerator {
      * Compares word-count pairs by decreasing word count.
      */
     private static final class CountComparator
-            implements Comparator<Map.Pair<String, Integer>> {
+            implements Comparator<Map.Entry<String, Integer>> {
         @Override
-        public int compare(Map.Pair<String, Integer> p1, Map.Pair<String, Integer> p2) {
-            return p2.value().compareTo(p1.value());
+        public int compare(Map.Entry<String, Integer> p1, Map.Entry<String, Integer> p2) {
+            return p2.getValue().compareTo(p1.getValue());
         }
     }
 
@@ -80,54 +80,52 @@ public final class TagCloudGenerator {
      * Compares word-count pairs alphabetically by word.
      */
     private static final class AlphabeticalComparator
-            implements Comparator<Map.Pair<String, Integer>> {
+            implements Comparator<Map.Entry<String, Integer>> {
         @Override
-        public int compare(Map.Pair<String, Integer> p1, Map.Pair<String, Integer> p2) {
-            return p1.key().compareTo(p2.key());
+        public int compare(Map.Entry<String, Integer> p1, Map.Entry<String, Integer> p2) {
+            return p1.getKey().compareTo(p2.getKey());
         }
     }
 
     /**
-     * Creates a sorting machine containing the word-count pairs from the map,
+     * Creates a sorted list containing the word-count pairs from the map,
      * ordered by decreasing word count.
      *
      * @param wordMap
      *            the map of words and their occurrence counts
-     * @return a sorting machine containing the word-count pairs
+     * @return a sorted list containing the word-count pairs
      */
-    private static SortingMachine<Map.Pair<String, Integer>> createCountSortingMachine(
+    private static List<Map.Entry<String, Integer>> createCountList(
             Map<String, Integer> wordMap) {
 
-        SortingMachine<Map.Pair<String, Integer>> machine = new SortingMachine1L<>(
-                new CountComparator());
-        for (Map.Pair<String, Integer> pair : wordMap) {
-            machine.add(pair);
+        List<Map.Entry<String, Integer>> list = new ArrayList<>();
+        for (Map.Entry<String, Integer> pair : wordMap.entrySet()) {
+            list.add(pair);
         }
-        machine.changeToExtractionMode();
-        return machine;
+        list.sort(new CountComparator());
+        return list;
     }
 
     /**
-     * Creates a sorting machine containing the most frequent words, ordered
+     * Creates a sorted list containing the most frequent words, ordered
      * alphabetically.
      *
-     * @param countMachine
+     * @param countList
      *            the sorting machine ordered by decreasing word count
      * @param numberOfWords
      *            the number of words to include
-     * @return a sorting machine ordered alphabetically
+     * @return a sorted list ordered alphabetically
      */
-    private static SortingMachine<Map.Pair<String, Integer>> createAlphabeticalSortingMachine(
-            SortingMachine<Map.Pair<String, Integer>> countMachine, int numberOfWords) {
+    private static List<Map.Entry<String, Integer>> createAlphabeticalList(
+            List<Map.Entry<String, Integer>> countList, int numberOfWords) {
 
-        SortingMachine<Map.Pair<String, Integer>> alphabeticalMachine = new SortingMachine1L<>(
-                new AlphabeticalComparator());
-        for (int i = 0; i < numberOfWords && countMachine.size() > 0; i++) {
-            Map.Pair<String, Integer> pair = countMachine.removeFirst();
-            alphabeticalMachine.add(pair);
+        List<Map.Entry<String, Integer>> alphabeticalList = new ArrayList<>();
+        for (int i = 0; i < numberOfWords && countList.size() > 0; i++) {
+            Map.Entry<String, Integer> pair = countList.removeFirst();
+            alphabeticalList.add(pair);
         }
-        alphabeticalMachine.changeToExtractionMode();
-        return alphabeticalMachine;
+        alphabeticalList.sort(new AlphabeticalComparator());
+        return alphabeticalList;
     }
 
     /**
@@ -137,16 +135,16 @@ public final class TagCloudGenerator {
      *            the path of the output HTML file
      * @param inputPath
      *            the path of the input text file
-     * @param alphabeticalMachine
+     * @param alphabeticalList
      *            the sorting machine containing the selected words
      */
     private static void generateHTML(String outputPath, String inputPath,
-            SortingMachine<Map.Pair<String, Integer>> alphabeticalMachine) {
+            List<Map.Entry<String, Integer>> alphabeticalList) {
         int min = Integer.MAX_VALUE;
         int max = 0;
 
-        for (Map.Pair<String, Integer> pair : alphabeticalMachine) {
-            int count = pair.value();
+        for (Map.Entry<String, Integer> pair : alphabeticalList) {
+            int count = pair.getValue();
 
             if (count < min) {
                 min = count;
@@ -157,7 +155,7 @@ public final class TagCloudGenerator {
         }
         SimpleWriter fileOut = new SimpleWriter1L(outputPath);
 
-        String heading = "Top " + alphabeticalMachine.size() + " words in " + inputPath
+        String heading = "Top " + alphabeticalList.size() + " words in " + inputPath
                 .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
 
         fileOut.println("<!DOCTYPE html>");
@@ -178,16 +176,16 @@ public final class TagCloudGenerator {
         final int minFont = 11;
         final int maxFont = 48;
 
-        while (alphabeticalMachine.size() > 0) {
-            Map.Pair<String, Integer> pair = alphabeticalMachine.removeFirst();
-            int count = pair.value();
+        while (alphabeticalList.size() > 0) {
+            Map.Entry<String, Integer> pair = alphabeticalList.removeFirst();
+            int count = pair.getValue();
             int font = minFont;
 
             if (max > min) {
                 font += (int) ((long) (count - min) * (maxFont - minFont) / (max - min));
             }
 
-            String word = pair.key().replace("&", "&amp;").replace("<", "&lt;")
+            String word = pair.getKey().replace("&", "&amp;").replace("<", "&lt;")
                     .replace(">", "&gt;");
             fileOut.println("<span class=\"f" + font + "\" title=\"count: " + count
                     + "\">" + word + "</span>");
@@ -234,12 +232,11 @@ public final class TagCloudGenerator {
         }
 
         Map<String, Integer> wordMap = createWordMap(inputPath);
-        SortingMachine<Map.Pair<String, Integer>> countMachine = createCountSortingMachine(
-                wordMap);
-        SortingMachine<Map.Pair<String, Integer>> alphabeticalMachine = createAlphabeticalSortingMachine(
-                countMachine, words);
+        List<Map.Entry<String, Integer>> countList = createCountList(wordMap);
+        List<Map.Entry<String, Integer>> alphabeticalList = createAlphabeticalList(
+                countList, words);
 
-        generateHTML(outputPath, inputPath, alphabeticalMachine);
+        generateHTML(outputPath, inputPath, alphabeticalList);
 
         in.close();
         out.close();
